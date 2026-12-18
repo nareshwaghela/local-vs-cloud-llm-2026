@@ -3,12 +3,13 @@
 Companion code for the HackerNoon article of the same name
 (see [`article/hackernoon-article.md`](article/hackernoon-article.md)).
 
-Two small Python tools, **standard library only** — nothing to `pip install`:
+Three small Python tools, **standard library only** — nothing to `pip install`:
 
 | File | What it does |
 |---|---|
 | `cost_calculator.py` | Compares cloud per-token pricing against the honest monthly cost of a local GPU machine (hardware amortisation + electricity), and prints the break-even request volume. |
 | `benchmark.py` | Runs the same prompt against a local model (Ollama) and/or a cloud model (OpenAI-compatible API) and reports latency, tokens/second, and cost per request. |
+| `router.py` | Hybrid local/cloud routing rules from the article's conclusion, with six worked examples. |
 | `tests/` | Unit tests for the cost maths. |
 
 ## Quick start
@@ -18,18 +19,21 @@ Two small Python tools, **standard library only** — nothing to `pip install`:
 python3 cost_calculator.py
 python3 cost_calculator.py --requests 100000 --input-tokens 1000 --output-tokens 500
 
-# 2. Benchmark demo — simulated example numbers, clearly labelled
+# 2. Hybrid router examples
+python3 router.py
+
+# 3. Benchmark demo — simulated example numbers, clearly labelled
 python3 benchmark.py --mode demo
 
-# 3. Real local benchmark (install Ollama first: https://ollama.com)
+# 4. Real local benchmark (install Ollama first: https://ollama.com)
 ollama pull llama3.1:8b
 python3 benchmark.py --mode local --local-model llama3.1:8b --runs 3
 
-# 4. Real cloud benchmark (key stays in your environment, never in code)
+# 5. Real cloud benchmark (key stays in your environment, never in code)
 export OPENAI_API_KEY="sk-..."
 python3 benchmark.py --mode cloud --cloud-model gpt-6.1-terra --runs 3
 
-# 5. Both, same prompt
+# 6. Both, same prompt
 python3 benchmark.py --mode both --runs 3
 
 # Tests
