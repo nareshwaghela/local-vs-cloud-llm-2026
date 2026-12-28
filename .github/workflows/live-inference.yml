@@ -9,15 +9,26 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6 (Node 24)
         with:
           persist-credentials: false
       - name: Run unit tests
         run: python3 -m unittest discover -s tests -v
       - name: Start a CPU model for both client interfaces
         run: |
-          docker run -d --name llm -p 127.0.0.1:11434:11434 ollama/ollama:latest
-          curl --retry 12 --retry-delay 2 --retry-all-errors -fsS http://127.0.0.1:11434/api/version
+          docker run -d --name llm -p 127.0.0.1:11434:11434 ollama/ollama@sha256:668c3d617fb5909328accbb74eb435e2fde5573a6b8227636c6d90fa0abf52b5
+          set -o pipefail
+          deadline=$((SECONDS + 90))
+          until curl -fsS --connect-timeout 2 --max-time 4 http://127.0.0.1:11434/api/version 2>/tmp/ollama-health.err | jq -e '.version | strings | length > 0' >/dev/null; do
+            if (( SECONDS >= deadline )) || [[ "$(docker inspect -f '{{.State.Running}}' llm)" != true ]]; then
+              echo "::error::Ollama did not become ready"
+              cat /tmp/ollama-health.err
+              docker logs --tail 40 llm
+              exit 1
+            fi
+            sleep 2
+          done
+          echo "Ollama ready after ${SECONDS}s of startup step"
           docker exec llm ollama pull qwen2.5:0.5b > /tmp/pull.log 2>&1 || { tail -c 600 /tmp/pull.log; exit 1; }
           docker exec llm ollama list
       - name: Measure five warm requests per interface on the same CPU model
