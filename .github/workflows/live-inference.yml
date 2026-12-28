@@ -17,7 +17,7 @@ jobs:
       - name: Start a CPU model for both client interfaces
         run: |
           docker run -d --name llm -p 127.0.0.1:11434:11434 ollama/ollama:latest
-          curl --retry 12 --retry-delay 2 --retry-connrefused -fsS http://127.0.0.1:11434/api/version
+          curl --retry 12 --retry-delay 2 --retry-all-errors -fsS http://127.0.0.1:11434/api/version
           docker exec llm ollama pull qwen2.5:0.5b > /tmp/pull.log 2>&1 || { tail -c 600 /tmp/pull.log; exit 1; }
           docker exec llm ollama list
       - name: Measure five warm requests per interface on the same CPU model
@@ -42,3 +42,4 @@ jobs:
               print(name, 'median ms', round(stats.median(r.latency_s for r in results)*1000,2))
           PY
           docker exec llm ollama ps
+          docker exec llm ollama run qwen2.5:0.5b 'Return one label (billing, access, other). Ticket: I was charged twice.' 2>/dev/null
