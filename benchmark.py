@@ -5,7 +5,7 @@ Benchmark a local LLM (Ollama) against a cloud LLM (OpenAI-compatible API).
 Measures what actually matters to users:
   - total latency (seconds, end to end)
   - output throughput (tokens/second)
-  - estimated cost per request (cloud: per-token price; local: ~$0 marginal)
+  - estimated cost per request (N/A when unpriced)
 
 Standard library only — no `pip install` needed.
 
@@ -49,7 +49,7 @@ class Result:
     label: str
     latency_s: float
     output_tokens: int
-    cost_usd: float | None  # None = not metered (local marginal cost)
+    cost_usd: float | None  # None = unpriced or unmetered
 
     @property
     def tokens_per_second(self) -> float:
@@ -106,7 +106,7 @@ def run_cloud(model: str, prompt: str, base_url: str) -> Result:
 
     cost = None
     for known in CLOUD_MODELS:  # price it if we know this model's rates
-        if model.lower() in known.name.lower().replace(" ", "-"):
+        if model.casefold() == known.name.split(" (")[0].casefold().replace(" ", "-"):
             cost = known.cost_per_request(input_tokens, output_tokens)
             break
     return Result(f"Cloud ({model})", latency, int(output_tokens), cost)
@@ -133,10 +133,10 @@ def report(results: list[Result]) -> None:
         latency = statistics.median(r.latency_s for r in runs)
         tps = statistics.median(r.tokens_per_second for r in runs)
         costs = [r.cost_usd for r in runs if r.cost_usd is not None]
-        cost_str = f"{statistics.median(costs):.5f}" if costs else "~0*"
+        cost_str = f"{statistics.median(costs):.5f}" if costs else "N/A"
         print(f"{label:<38} {latency:>8.2f}s {tps:>8.1f} {cost_str:>11}")
-    print("\n* Local marginal cost is electricity only; hardware is a fixed "
-          "monthly cost — see cost_calculator.py for the honest total.")
+    print("\nN/A means local cost is unmetered or no exact cloud rate is configured.")
+    print("Costs use sample rates in cost_calculator.py. Verify before budgeting.")
 
 
 def main() -> None:
@@ -152,6 +152,8 @@ def main() -> None:
     parser.add_argument("--prompt", default=PROMPT)
     args = parser.parse_args()
 
+    if args.runs < 1:
+        parser.error("--runs must be positive")
     results: list[Result] = []
     try:
         if args.mode == "demo":

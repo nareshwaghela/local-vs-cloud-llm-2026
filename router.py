@@ -2,12 +2,7 @@
 """
 Hybrid local/cloud router — the article's conclusion as runnable code.
 
-Rule of thumb:
-  sensitive data            -> local   (privacy first, no exceptions)
-  hard reasoning / long ctx -> cloud   (frontier quality)
-  offline / edge            -> local   (no alternative)
-  everything else           -> local   (fixed cost, good enough)
-  local machine down        -> cloud   (fallback, if data allows it)
+Defer if neither destination is available and permitted.
 
 Run the built-in examples:
     python3 router.py
@@ -25,29 +20,32 @@ class Request:
     hard_reasoning: bool = False   # multi-step reasoning, big code changes
     long_context: bool = False     # hundreds of thousands of tokens
     offline: bool = False          # no internet available
-    local_available: bool = True   # local machine up and not saturated
+    local_available: bool = True   # local machine up and qualified for this task
+    cloud_available: bool = True
+    cloud_allowed: bool | None = None  # missing approval blocks cloud routing
 
 
 def route(request: Request) -> tuple[str, str]:
-    """Return (destination, reason). Destination is 'local' or 'cloud'."""
-    if request.sensitive:
-        return "local", "sensitive data never leaves the building"
-    if request.offline:
-        return "local", "offline: cloud is unreachable"
-    if request.hard_reasoning or request.long_context:
-        return "cloud", "frontier quality / very long context"
-    if not request.local_available:
-        return "cloud", "local machine busy or down: cloud fallback"
-    return "local", "routine task: fixed cost, good enough quality"
+    """Choose a destination. The caller handles deferred jobs."""
+    allowed = request.cloud_allowed is True and not request.sensitive
+    cloud_ready = allowed and request.cloud_available and not request.offline
+    if cloud_ready and (request.hard_reasoning or request.long_context):
+        return "cloud", "reasoning or context preference"
+    if request.local_available:
+        return "local", "local preferred or cloud unavailable by policy or status"
+    if cloud_ready:
+        return "cloud", "local unavailable, cloud approved"
+    return "defer", "no approved destination is ready"
 
 
 EXAMPLES = [
     Request("Summarise a patient discharge note", sensitive=True),
     Request("Classify 50,000 support tickets"),
-    Request("Refactor a 40-file codebase", hard_reasoning=True),
-    Request("Answer questions over a 300K-token contract", long_context=True),
+    Request("Refactor a 40-file codebase", hard_reasoning=True, cloud_allowed=True),
+    Request("Answer questions over a 300K-token contract", long_context=True, cloud_allowed=True),
     Request("Translate signs on a factory floor", offline=True),
-    Request("Draft a marketing email", local_available=False),
+    Request("Draft a marketing email", local_available=False, cloud_allowed=True),
+    Request("Private note during maintenance", sensitive=True, local_available=False),
 ]
 
 

@@ -1,19 +1,18 @@
 #!/usr/bin/env python3
 """
-Local LLM vs Cloud LLM — cost & break-even calculator (2026).
+Local LLM vs Cloud LLM — cost & break-even calculator (2027).
 
 No third-party dependencies. Run:
     python3 cost_calculator.py
     python3 cost_calculator.py --requests 50000 --input-tokens 1000 --output-tokens 500
 
-Cloud prices below are USD per 1M tokens, checked 18 Dec 2026 against
-provider pricing pages (see article for sources). Prices change often —
-update CLOUD_MODELS before quoting them anywhere.
+Sample rates in USD per million tokens. Check current rates before use.
 """
 
 from __future__ import annotations
 
 import argparse
+import math
 from dataclasses import dataclass
 
 
@@ -30,7 +29,7 @@ class CloudModel:
         )
 
 
-# Checked 18 Dec 2026. Verify before publishing — see README "Sources".
+# Illustrative inputs shared with benchmark.py.
 CLOUD_MODELS = [
     CloudModel("Claude Haiku 5.5 (prompt <=100K)", 0.10, 0.50),
     CloudModel("GPT-6.1 Terra", 1.00, 5.00),
@@ -88,10 +87,11 @@ def compare(requests: int, input_tokens: int, output_tokens: int,
           f"{local.lifespan_months} mo + electricity "
           f"${local.monthly_electricity_usd:.2f}/mo)\n")
 
-    print("Break-even vs local (requests/month above which local wins):")
+    print("First monthly request count where local costs less:")
     for model in CLOUD_MODELS:
         per_req = model.cost_per_request(input_tokens, output_tokens)
-        print(f"  {model.name:<38} {local.break_even_requests(per_req):>12,.0f}")
+        threshold = f"{math.floor(local.break_even_requests(per_req)) + 1:,}" if per_req > 0 else "N/A"
+        print(f"  {model.name:<38} {threshold:>12}")
 
 
 def main() -> None:

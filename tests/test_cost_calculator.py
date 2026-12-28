@@ -33,6 +33,14 @@ class TestLocalSetup(unittest.TestCase):
         # $54.27 / $0.007 per request ≈ 7,753 requests/month
         self.assertAlmostEqual(local.break_even_requests(0.007), 7753, delta=1)
 
+    def test_first_cheaper_request(self):
+        import io
+        from contextlib import redirect_stdout
+        from cost_calculator import compare
+        with redirect_stdout(io.StringIO()) as output:
+            compare(100000, 1000, 500, LocalSetup())
+        self.assertIn("7,753", output.getvalue())
+
     def test_break_even_rejects_zero(self):
         with self.assertRaises(ValueError):
             LocalSetup().break_even_requests(0)
