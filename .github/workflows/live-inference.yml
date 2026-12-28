@@ -2,7 +2,6 @@ name: Live CPU inference check
 on:
   push:
     branches: [test/live-inference-aec41c6]
-    paths: ['.github/workflows/live-inference.yml']
 permissions:
   contents: read
 jobs:
@@ -31,6 +30,7 @@ jobs:
           model = 'qwen2.5:0.5b'
           prompt = 'Return one label (billing, access, other). Ticket: I was charged twice.'
           host = 'http://127.0.0.1:11434'
+          print('CPU only. Both clients use one Ollama model. Units: ms, tokens, tokens/sec.')
           def sample(fn, url):
               result = fn(model, prompt, url)
               assert result.output_tokens > 0
