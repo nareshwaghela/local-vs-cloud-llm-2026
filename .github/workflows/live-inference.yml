@@ -1,0 +1,44 @@
+name: Live CPU inference check
+on:
+  push:
+    branches: [test/live-inference-aec41c6]
+    paths: ['.github/workflows/live-inference.yml']
+permissions:
+  contents: read
+jobs:
+  inference:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Run unit tests
+        run: python3 -m unittest discover -s tests -v
+      - name: Start a CPU model for both client interfaces
+        run: |
+          docker run -d --name llm -p 127.0.0.1:11434:11434 ollama/ollama:latest
+          curl --retry 12 --retry-delay 2 --retry-connrefused -fsS http://127.0.0.1:11434/api/version
+          docker exec llm ollama pull qwen2.5:0.5b > /tmp/pull.log 2>&1 || { tail -c 600 /tmp/pull.log; exit 1; }
+          docker exec llm ollama list
+      - name: Measure five warm requests per interface on the same CPU model
+        run: |
+          export OPENAI_API_KEY=ollama
+          python3 - <<'PY'
+          import benchmark as b
+          import statistics as stats
+          import json
+          model = 'qwen2.5:0.5b'
+          prompt = 'Return one label (billing, access, other). Ticket: I was charged twice.'
+          host = 'http://127.0.0.1:11434'
+          def sample(fn, url):
+              result = fn(model, prompt, url)
+              assert result.output_tokens > 0
+              return result
+          for name, fn, url in [('native', b.run_local, host), ('chat', b.run_cloud, host + '/v1')]:
+              sample(fn, url)
+              results = [sample(fn,url) for _ in range(5)]
+              print('CPU_RESULT', name, json.dumps([[round(r.latency_s*1000,2),r.output_tokens,round(r.tokens_per_second,2)] for r in results]))
+              print(name, 'median ms', round(stats.median(r.latency_s for r in results)*1000,2))
+          PY
+          docker exec llm ollama ps
